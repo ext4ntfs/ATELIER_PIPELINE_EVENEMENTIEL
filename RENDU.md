@@ -8,23 +8,33 @@
 
 ---
 
-## 1. Rôle API — @…
+## 1. Rôle API — @Ahlan06
 
-**Q1.** Pourquoi `POST /upload` renvoie-t-il `202 Accepted` et pas `200 OK` ? Que doit faire le client ensuite ?
+**Q1.** Pourquoi \`POST /upload\` renvoie-t-il \`202 Accepted\` et pas \`200 OK\` ? Que doit faire le client ensuite ?
 
-> …
+> Le dépôt est accepté et le traitement continue en arrière-plan.
+> Le worker doit encore analyser le fichier.
+> Le client conserve le job_id et consulte /status/<job_id> jusqu'à DONE ou FAILED.
 
-**Q2.** Dans quel ordre l'API écrit-elle dans S3, DynamoDB et SQS ? Que se passerait-il si on envoyait le message SQS **avant** d'écrire `PENDING` ?
+**Q2.** Dans quel ordre l'API écrit-elle dans S3, DynamoDB et SQS ? Que se passerait-il si on envoyait le message SQS **avant** d'écrire \`PENDING\` ?
 
-> …
+> L'API stocke le fichier dans S3, puis écrit PENDING dans DynamoDB.
+> Elle publie ensuite le message dans SQS.
+> Sinon, le worker pourrait écrire DONE avant que l'API ne le remplace par PENDING.
 
 **Q3.** Comment l'API obtient-elle ses identifiants AWS en compose, puis en Swarm ? Pourquoi garder un « repli » sur les variables d'environnement ?
 
-> …
+> En Compose, l'API utilise les variables d'environnement.
+> En Swarm, elle lit les secrets dans /run/secrets/.
+> Le repli permet les tests et le développement sans secrets Swarm.
 
-**Q4.** Comparez `docker history` de votre image avant / après le multi-stage. Qu'est-ce qui a disparu de l'image finale, et pourquoi la taille ne baisse-t-elle pas autant qu'espéré ?
+**Q4.** Comparez \`docker history\` de votre image avant / après le multi-stage. Qu'est-ce qui a disparu de l'image finale, et pourquoi la taille ne baisse-t-elle pas autant qu'espéré ?
 
-> …
+> Avant, les dépendances étaient installées dans l'image Python complète.
+> Après, l'image slim copie le virtualenv du builder sans ses couches de construction.
+> Python et les dépendances comme boto3 et botocore occupent encore de l'espace.
+
+---
 
 ## 2. Rôle Worker — @…
 
