@@ -8,23 +8,58 @@
 
 ---
 
-## 1. Rôle API — @…
+## 1. Rôle API — @Ahlan06
 
 **Q1.** Pourquoi `POST /upload` renvoie-t-il `202 Accepted` et pas `200 OK` ? Que doit faire le client ensuite ?
 
-> …
+> Le dépôt est accepté et le traitement continue en arrière-plan.
+> Le worker doit encore analyser le fichier.
+> Le client conserve le job_id et consulte /status/<job_id> jusqu'à DONE ou FAILED.
 
 **Q2.** Dans quel ordre l'API écrit-elle dans S3, DynamoDB et SQS ? Que se passerait-il si on envoyait le message SQS **avant** d'écrire `PENDING` ?
 
-> …
+> L'API stocke le fichier dans S3, puis écrit PENDING dans DynamoDB.
+> Elle publie ensuite le message dans SQS.
+> Sinon, le worker pourrait écrire DONE avant que l'API ne le remplace par PENDING.
 
 **Q3.** Comment l'API obtient-elle ses identifiants AWS en compose, puis en Swarm ? Pourquoi garder un « repli » sur les variables d'environnement ?
 
-> …
+> En Compose, l'API utilise les variables d'environnement.
+> En Swarm, elle lit les secrets dans /run/secrets/.
+> Le repli permet les tests et le développement sans secrets Swarm.
 
 **Q4.** Comparez `docker history` de votre image avant / après le multi-stage. Qu'est-ce qui a disparu de l'image finale, et pourquoi la taille ne baisse-t-elle pas autant qu'espéré ?
 
-> …
+> Avant, les dépendances étaient installées dans l'image Python complète.
+> Après, l'image slim copie le virtualenv du builder sans ses couches de construction.
+> Python et les dépendances comme boto3 et botocore occupent encore de l'espace.
+> Taille totale : 1.75 GB avant, 264 MB apres.
+
+```text
+AVANT (image python complete, root)
+0B	CMD ["gunicorn" "--bind" "0.0.0.0:8000" "--w…
+0B	EXPOSE 8000/tcp
+16.4kB	COPY app.py . # buildkit
+79.3MB	RUN |1 APP_VERSION=1.0.0 /bin/sh -c pip inst…
+12.3kB	COPY requirements.txt . # buildkit
+8.19kB	WORKDIR /app
+0B	ENV APP_VERSION=1.0.0
+0B	ARG APP_VERSION=1.0.0
+
+APRES (multi-stage slim, user 10001)
+0B	CMD ["gunicorn" "--bind" "0.0.0.0:8000" "--w…
+0B	HEALTHCHECK {Test:[CMD python -c import urll…
+0B	EXPOSE 8000/tcp
+0B	USER 10001
+16.4kB	COPY app.py . # buildkit
+61.1MB	COPY /opt/venv /opt/venv # buildkit
+8.19kB	WORKDIR /app
+49.2kB	RUN |1 APP_VERSION=1.0.0 /bin/sh -c useradd …
+api-apres 264MB
+api-avant 1.75GB
+```
+
+---
 
 ## 2. Rôle Worker — @…
 
@@ -127,3 +162,4 @@
 **Actions pour que ça ne se reproduise pas** (avec un responsable chacune) :
 
 - [ ] …
+
