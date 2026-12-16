@@ -10,7 +10,7 @@
 
 | Login GitHub | Rôle(s) | Prénom Nom |
 |---|---|---|
-| @LOGIN_API | API | <nom prénom> |
+| @Ahlan06 | API | Ahlan MIRA |
 
 ### Rôle 2 — Worker
 
