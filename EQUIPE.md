@@ -16,7 +16,7 @@
 
 | Login GitHub | Rôle(s) | Prénom Nom |
 |---|---|---|
-| @LOGIN_WORKER | Worker | <nom prénom> |
+| @mk-rz75 | Worker | Mohamed Kasdi |
 
 ### Rôle 3 — Plateforme
 
