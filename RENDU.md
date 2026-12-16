@@ -26,23 +26,23 @@
 
 > …
 
-## 2. Rôle Worker — @…
+## 2. Rôle Worker — @mk-rz75
 
 **Q1.** Que se passe-t-il si le worker plante **entre** `receive_message` et `delete_message` ? Le fichier est-il perdu ? Peut-il être traité deux fois ?
 
-> …
+>  Le message n'ayant pas été supprimé, SQS le rend de nouveau visible à la fin du délai de visibilité et un autre worker (ou le même après redémarrage) le récupère. Le fichier n'est pas perdu puisqu'il reste stocké dans S3. Le job peut donc être traité deux fois, mais ce n'est pas gênant : `put_item` écrase l'item avec exactement le même résultat (même SHA-256, mêmes compteurs), le traitement est idempotent.
 
 **Q2.** Quelle différence faites-vous entre une erreur « définitive » (→ `FAILED`) et une erreur « passagère » (→ retry puis DLQ) ? Donnez un exemple de chaque.
 
-> …
+> Une erreur définitive ne disparaîtra pas en réessayant : si l'objet S3 n'existe pas (`NoSuchKey`), on écrit `FAILED` avec le message d'erreur et on supprime le message. Une erreur passagère peut se résoudre seule : par exemple Floci qui ne répond pas pendant quelques secondes. Dans ce cas on remet la visibilité du message à 0 pour qu'il soit retenté ; un message vraiment illisible (JSON invalide) échoue à chaque fois et SQS l'envoie dans `jobs-dlq` après 3 réceptions, sans bloquer les autres.
 
 **Q3.** Pourquoi un long polling (`WaitTimeSeconds=10`) plutôt qu'une boucle `receive_message` + `sleep(1)` ?
 
-> …
+> Avec le long polling, l'appel reste ouvert jusqu'à 10 s et SQS répond dès qu'un message arrive. On évite des dizaines d'appels vides par minute quand la file est vide, et un nouveau dépôt est pris en charge immédiatement au lieu d'attendre la fin d'un `sleep`. Ça limite aussi le temps d'arrêt : sur SIGTERM, le worker sort au plus tard à la fin de l'attente en cours (mesuré : 5 s).
 
 **Q4.** Avec 2 replicas du worker en Swarm, comment SQS évite-t-il qu'un même message soit traité par les deux en même temps ? Montrez-le avec une requête PromQL.
 
-> …
+> Quand un replica reçoit un message, SQS le masque aux autres consommateurs pendant le délai de visibilité : l'autre replica ne peut pas le recevoir tant qu'il n'est pas supprimé ou que le délai n'a pas expiré. Les deux replicas se répartissent donc les messages. Requête : `sum by (instance) (rate(jobs_processed_total[1m]))` affiche une courbe par replica, et la somme des deux correspond au débit total du pipeline.
 
 ## 3. Rôle Plateforme — @…
 
